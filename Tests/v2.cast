@@ -1,0 +1,6 @@
+{"version":2,"width":80,"height":24}
+[0,"o","\u001b[1;36mAsciiPlay\u001b[0m\r\n"]
+[0.4,"o","$ printf 'Hello, terminal!\\n'\r\n"]
+[1.5,"o","Hello, terminal!\r\n"]
+[3,"o","$ "]
+[5,"m","End"]

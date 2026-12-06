@@ -1,0 +1,8 @@
+{"version":3,"term":{"cols":80,"rows":24,"theme":{"fg":"#f0f0f0","bg":"#15171d"}}}
+# Delays are relative to the preceding event.
+[0,"o","\u001b[1;35mAsciiPlay\u001b[0m\r\n"]
+[0.5,"i","hidden input"]
+[0.5,"o","\u001b[?1049hAlternate screen"]
+[2,"r","64x20"]
+[1,"o","\u001b[?1049l\r\nBack to the primary screen."]
+[1,"x","0"]
