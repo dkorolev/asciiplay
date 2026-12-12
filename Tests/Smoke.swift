@@ -53,6 +53,17 @@ struct Smoke {
             session.control(time: 0, play: true, rate: 4)
             try await Task.sleep(for: .milliseconds(550))
             precondition(session.position > 1 && session.playing, "Fast clock: \(session.position)")
+            precondition(session.pausedScreen == nil)
+            session.control(time: 4.9, play: true)
+            for _ in 0..<50 {
+                if session.pausedScreen != nil { break }
+                try await Task.sleep(for: .milliseconds(30))
+            }
+            guard let screen = session.pausedScreen else { fatalError("Missing selectable screen at EOF") }
+            let text = screen.text(in: 0..<(screen.rows * screen.cols))
+            precondition(!session.playing && session.position == 5)
+            precondition(text.contains(version == 2 ? "Hello, terminal!" : "Back to the primary screen."))
+            precondition(!text.contains("hidden input"))
             session.dispose()
             window.close()
             print("Asciicast v\(version) playback and seeking passed")

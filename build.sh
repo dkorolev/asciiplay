@@ -25,9 +25,9 @@ compile() {
     done
     xcrun lipo -create "$out/arm64" "$out/x86_64" -output "$destination"
 }
-compile "$contents/MacOS/AsciiPlay" Sources/{App,PlayerView,Recording}.swift
+compile "$contents/MacOS/AsciiPlay" Sources/{App,PlayerView,Recording,TerminalSelection}.swift
 compile "$helper" -parse-as-library Sources/Finder.swift
-compile "$ext/MacOS/CastPreview" -D QUICK_LOOK -application-extension -Xlinker -e -Xlinker _NSExtensionMain Sources/{Preview,PlayerView,Recording,NativeTerminal}.swift
+compile "$ext/MacOS/CastPreview" -D QUICK_LOOK -application-extension -Xlinker -e -Xlinker _NSExtensionMain Sources/{Preview,PlayerView,Recording,NativeTerminal,TerminalSelection}.swift
 codesign --force --options runtime --identifier org.asciiplay.finder --sign "$identity" "$helper"
 codesign --force --options runtime --entitlements Preview.entitlements --sign "$identity" "$contents/PlugIns/CastPreview.appex"
 codesign --force --options runtime --sign "$identity" "$app"

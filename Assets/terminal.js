@@ -2,6 +2,9 @@
 const canvas = document.querySelector('canvas');
 const transcript = document.querySelector('pre');
 const context = canvas.getContext('2d', { alpha: false });
+const font = '"SF Mono", Menlo, monospace';
+context.font = '100px ' + font;
+const ratio = context.measureText('M').width / 100;
 const palette = ['#17191f','#ee686a','#9bd27c','#edc778','#81aaff','#c69af0','#77d3d8','#e1e5eb',
                  '#686f7d','#ff8d8e','#b5ec98','#ffe096','#a6c3ff','#e0baff','#a2eff2','#fff'];
 let foreground = '#e1e5eb', background = '#101216', colors = palette;
@@ -23,9 +26,6 @@ function paint() {
   if (!width || !height) return;
   if (canvas.width !== width) canvas.width = width;
   if (canvas.height !== height) canvas.height = height;
-  const font = '"SF Mono", Menlo, monospace';
-  context.font = '100px ' + font;
-  const ratio = context.measureText('M').width / 100;
   const padding = 32 * devicePixelRatio;
   const size = Math.max(1, Math.min((width - padding) / (term.cols * ratio), (height - padding) / (term.rows * 1.25)));
   const cell = size * ratio, line = size * 1.25;
@@ -72,7 +72,12 @@ function paint() {
 function report() {
   reported = performance.now();
   transcript.textContent = timeline.term.textLines().join('\n');
-  webkit.messageHandlers.playback.postMessage({ position, duration: complete ? duration : null, playing, generation, replayable });
+  const state = { position, duration: complete ? duration : null, playing, generation, replayable };
+  if (!playing && !seekTimer) {
+    state.fontRatio = ratio;
+    state.cells = timeline.term.screen.map(row => row.map(cell => cell.ch));
+  }
+  webkit.messageHandlers.playback.postMessage(state);
 }
 
 let seekTimer = 0;
@@ -132,7 +137,10 @@ globalThis.recording = {
     if (events.length) duration = events.at(-1)[0];
     replayable ||= events.length > 0;
     if (!indexTimer && events.length) indexTimer = setTimeout(indexSlice, 8);
-    if (!seekTimer && timeline.advance(position)) paint();
+    if (!seekTimer && timeline.advance(position)) {
+      paint();
+      if (!playing && !end) report();
+    }
     complete = end;
     if (end) {
       if (position >= duration) { playing = false; stopClock(); }
