@@ -23,7 +23,7 @@ The standalone window supports Space to play or pause, F/А or Option+Enter for 
 
 ## Copy text from a recording
 
-Pause or wait for the last frame, then drag across the terminal text and press **⌘C**. Paste into another app with **⌘V**. Double-click a word, triple-click a row, or press **⌘A** to select the visible screen. Right-click the selection and choose **Copy** if Finder handles the keyboard shortcut in Quick Look. Seeking or resuming clears the highlight.
+Pause or wait for the last frame, then drag across the terminal text and press **Enter** or **⌘C**. A brief **Copied!** message confirms the copy. Paste into another app with **⌘V**. Double-click a word, triple-click a row, or press **⌘A** to select the visible screen. Right-click the selection and choose **Copy** if Finder handles the keyboard shortcut in Quick Look. Seeking or resuming clears the highlight.
 
 ## Renderer
 
