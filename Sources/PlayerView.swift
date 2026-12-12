@@ -420,7 +420,7 @@ final class PlayerView: NSView {
         let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
         let key = event.charactersIgnoringModifiers?.lowercased()
         if event.keyCode == 53, closeAction != nil { closePreview(); return true }
-        if (flags == .option && [36, 76].contains(event.keyCode)) ||
+        if ((flags == .option || flags == .command) && [36, 76].contains(event.keyCode)) ||
             (flags.subtracting(.shift).isEmpty && (key == "f" || key == "а")) {
             if !event.isARepeat { window?.toggleFullScreen(nil) }
             return true
