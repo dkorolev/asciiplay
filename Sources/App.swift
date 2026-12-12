@@ -53,6 +53,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             NSMenuItem(title: "Open…", action: #selector(openPanel), keyEquivalent: "o"),
             NSMenuItem(title: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         ])
+        menu("Edit", [
+            NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c"),
+            NSMenuItem(title: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        ])
         menu("View", [
             NSMenuItem(title: "Play / Pause", action: #selector(playPause), keyEquivalent: ""),
             NSMenuItem(title: "Show / Hide Controls", action: #selector(controls), keyEquivalent: ""),
