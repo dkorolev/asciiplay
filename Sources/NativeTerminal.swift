@@ -6,6 +6,9 @@ import OSLog
 @MainActor
 final class NativeTerminal: NSView {
     private let js = JSContext()!
+    private static let fontRatio = ("M" as NSString).size(withAttributes: [
+        .font: NSFont.monospacedSystemFont(ofSize: 100, weight: .regular)
+    ]).width / 100
     private var timeline: JSValue?
     private var cells: [[[String: Any]]] = []
     private var cols = 80
@@ -70,10 +73,12 @@ final class NativeTerminal: NSView {
                 replayable = true
                 scheduleIndex()
             }
-            if seekWork == nil { advance() }
+            let changed = seekWork == nil && advance()
             if args["end"] as? Bool == true {
                 indexed = true
                 if position >= duration { stop() }
+                emit()
+            } else if changed && !playing {
                 emit()
             }
         }
@@ -128,8 +133,10 @@ final class NativeTerminal: NSView {
         emit()
     }
 
-    private func advance() {
-        if timeline?.invokeMethod("advance", withArguments: [position])?.toBool() == true { render() }
+    @discardableResult private func advance() -> Bool {
+        guard timeline?.invokeMethod("advance", withArguments: [position])?.toBool() == true else { return false }
+        render()
+        return true
     }
 
     private func render() {
@@ -164,9 +171,15 @@ final class NativeTerminal: NSView {
 
     private func emit() {
         lastReport = ProcessInfo.processInfo.systemUptime
-        setAccessibilityValue(cells.map { $0.compactMap { $0["ch"] as? String }.joined() }.joined(separator: "\n"))
-        report?(["position": position, "duration": indexed ? duration as Any : NSNull(),
-                 "playing": playing, "generation": token, "replayable": replayable])
+        let text = cells.map { $0.map { $0["ch"] as? String ?? " " } }
+        setAccessibilityValue(text.map { $0.joined() }.joined(separator: "\n"))
+        var state: [String: Any] = ["position": position, "duration": indexed ? duration as Any : NSNull(),
+                                    "playing": playing, "generation": token, "replayable": replayable]
+        if !playing, seekWork == nil {
+            state["cells"] = text
+            state["fontRatio"] = Double(Self.fontRatio)
+        }
+        report?(state)
     }
 
     func stop() { timer?.invalidate(); timer = nil; playing = false }
@@ -175,15 +188,11 @@ final class NativeTerminal: NSView {
         background.setFill()
         dirtyRect.fill()
         guard bounds.width > 20, bounds.height > 20, cols > 0, rows > 0 else { return }
-        let sample = NSFont.monospacedSystemFont(ofSize: 100, weight: .regular)
-        let ratio = ("M" as NSString).size(withAttributes: [.font: sample]).width / 100
-        let padding = min(16, bounds.width * 0.04)
-        let size = min((bounds.width - padding * 2) / (CGFloat(cols) * ratio),
-                       (bounds.height - padding * 2) / (CGFloat(rows) * 1.25))
+        let layout = TerminalLayout(bounds: bounds, cols: cols, rows: rows, fontRatio: Self.fontRatio)
+        let size = layout.fontSize
         guard size > 0 else { return }
-        let width = size * ratio, height = size * 1.25
-        let left = (bounds.width - width * CGFloat(cols)) / 2
-        let top = (bounds.height - height * CGFloat(rows)) / 2
+        let width = layout.width, height = layout.height
+        let left = layout.left, top = layout.top
         let normal = NSFont.monospacedSystemFont(ofSize: size, weight: .regular)
         let bold = NSFont.monospacedSystemFont(ofSize: size, weight: .bold)
         let italic = NSFontManager.shared.convert(normal, toHaveTrait: .italicFontMask)
