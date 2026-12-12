@@ -57,6 +57,50 @@ struct TerminalLayout {
 }
 
 @MainActor
+private final class CopyBalloon: NSVisualEffectView {
+    init() {
+        let label = NSTextField(labelWithString: "Copied!")
+        label.font = .systemFont(ofSize: 13, weight: .semibold)
+        label.sizeToFit()
+        super.init(frame: NSRect(x: 0, y: 0, width: label.frame.width + 46, height: 34))
+        material = .hudWindow
+        state = .active
+        blendingMode = .withinWindow
+        wantsLayer = true
+        layer?.cornerRadius = bounds.height / 2
+        layer?.masksToBounds = true
+        layer?.borderWidth = 1
+        layer?.borderColor = NSColor.white.withAlphaComponent(0.16).cgColor
+        let check = NSImageView(frame: NSRect(x: 12, y: 9, width: 16, height: 16))
+        check.image = NSImage(systemSymbolName: "checkmark.circle.fill", accessibilityDescription: nil)
+        check.contentTintColor = .systemGreen
+        addSubview(check)
+        label.setFrameOrigin(NSPoint(x: 33, y: (bounds.height - label.frame.height) / 2))
+        addSubview(label)
+    }
+
+    required init?(coder: NSCoder) { nil }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    func showBriefly() {
+        let lifetime = 1.4
+        if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            let fade = CAKeyframeAnimation(keyPath: "opacity")
+            fade.values = [0, 1, 1, 0]
+            fade.keyTimes = [0, 0.08, 0.85, 1]
+            fade.duration = lifetime
+            fade.fillMode = .forwards
+            fade.isRemovedOnCompletion = false
+            layer?.add(fade, forKey: "fade")
+        }
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(lifetime))
+            self?.removeFromSuperview()
+        }
+    }
+}
+
+@MainActor
 final class TerminalSelection: NSView, NSMenuItemValidation {
     var pasteboard = NSPasteboard.general
     var screen: TerminalScreen? {
@@ -68,9 +112,14 @@ final class TerminalSelection: NSView, NSMenuItemValidation {
             window?.invalidateCursorRects(for: self)
         }
     }
+    private weak var balloon: CopyBalloon?
     private var anchor: Int?
     private var selection = 0..<0 {
-        didSet { if selection != oldValue { needsDisplay = true } }
+        didSet {
+            guard selection != oldValue else { return }
+            balloon?.removeFromSuperview()
+            needsDisplay = true
+        }
     }
     var selectedText: String { screen?.text(in: selection) ?? "" }
     override var isFlipped: Bool { true }
@@ -137,6 +186,25 @@ final class TerminalSelection: NSView, NSMenuItemValidation {
 
     override func mouseUp(with event: NSEvent) { anchor = nil }
 
+    override func layout() {
+        super.layout()
+        guard let balloon, let screen, !selection.isEmpty else { return }
+        let grid = grid(screen)
+        let first = selection.lowerBound / screen.cols
+        let last = (selection.upperBound - 1) / screen.cols
+        let columns = screen.columns(in: first, selected: selection)
+        let middle = CGFloat(columns.lowerBound + columns.upperBound) / 2
+        let x = grid.left + middle * grid.width - balloon.frame.width / 2
+        let above = grid.top + CGFloat(first) * grid.height - balloon.frame.height - 8
+        let below = grid.top + CGFloat(last + 1) * grid.height + 8
+        let y: CGFloat
+        if above >= 8 { y = above }
+        else if below + balloon.frame.height <= bounds.height - 8 { y = below }
+        else { y = bounds.midY - balloon.frame.height / 2 }
+        balloon.setFrameOrigin(NSPoint(x: max(8, min(x, bounds.width - balloon.frame.width - 8)).rounded(),
+                                       y: y.rounded()))
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         guard let screen, !selection.isEmpty else { return }
         let grid = grid(screen)
@@ -148,11 +216,26 @@ final class TerminalSelection: NSView, NSMenuItemValidation {
         }
     }
 
+    override func keyDown(with event: NSEvent) {
+        let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        if flags.isEmpty, [36, 76].contains(event.keyCode), !selection.isEmpty {
+            if !event.isARepeat { copy(nil) }
+            return
+        }
+        super.keyDown(with: event)
+    }
+
     @objc func copy(_ sender: Any?) {
         let text = selectedText
         guard !text.isEmpty else { return }
         pasteboard.clearContents()
-        pasteboard.setString(text, forType: .string)
+        guard pasteboard.setString(text, forType: .string) else { return }
+        balloon?.removeFromSuperview()
+        let confirmation = CopyBalloon()
+        balloon = confirmation
+        addSubview(confirmation)
+        needsLayout = true
+        confirmation.showBriefly()
     }
 
     override func selectAll(_ sender: Any?) {
