@@ -56,8 +56,8 @@ struct Selection {
         }
 
         // The slider becomes available once all events have arrived.
-        let slider = player.subviews.compactMap { $0 as? NSVisualEffectView }.first!.subviews
-            .compactMap { $0 as? NSSlider }.first!
+        let transport = player.subviews.compactMap { $0 as? NSVisualEffectView }.first!
+        let slider = transport.subviews.compactMap { $0 as? NSSlider }.first!
         for _ in 0..<100 {
             if slider.isEnabled { break }
             try await Task.sleep(for: .milliseconds(30))
@@ -97,6 +97,20 @@ struct Selection {
         view.scrollWheel(with: NSEvent(cgEvent: wheel)!)
         precondition(slider.doubleValue > start && view.selectedText.isEmpty)
         try await waitForFrame(20)
+
+        // A horizontal swipe can include a small vertical component.
+        func swipe(_ x: Int32) -> NSEvent {
+            let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: 1, wheel2: x, wheel3: 0)!
+            return NSEvent(cgEvent: event)!
+        }
+        let beforeSwipe = slider.doubleValue
+        view.scrollWheel(with: swipe(10))
+        precondition(abs(slider.doubleValue - beforeSwipe - 1) < 0.001, "Right swipe should advance")
+        try await waitForFrame(20)
+        transport.scrollWheel(with: swipe(-10))
+        precondition(abs(slider.doubleValue - beforeSwipe) < 0.001, "Left swipe should rewind")
+        try await waitForFrame(20)
+
         view.selectAll(nil)
         precondition(player.handleKey(key(119)))
         precondition(view.selectedText.isEmpty)
