@@ -391,7 +391,7 @@ final class PlayerView: NSView {
     private func scrollToSeek(_ event: NSEvent) {
         guard event.momentumPhase.isEmpty else { return }
         let x = event.scrollingDeltaX, y = event.scrollingDeltaY
-        seek(by: (abs(x) > abs(y) ? -x : y) * (event.hasPreciseScrollingDeltas ? 0.1 : 1))
+        seek(by: (abs(x) > abs(y) ? x : y) * (event.hasPreciseScrollingDeltas ? 0.1 : 1))
     }
 
     private func seek(by delta: Double) {
