@@ -1,0 +1,5 @@
+{"version":2,"width":20,"height":6}
+[0,"o","$ \u001b[32mhello\u001b[0m 界e\u0301🙂\r\n\r\n  third row"]
+[0,"i","hidden input"]
+[10,"r","24x8"]
+[10,"o","\u001b[2J\u001b[Hfinal frame"]

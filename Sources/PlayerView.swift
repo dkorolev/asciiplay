@@ -58,6 +58,7 @@ private final class SeekSlider: NSSlider {
 
 @MainActor
 final class PlayerView: NSView {
+    private let selection = TerminalSelection()
     private let transport = Transport()
     private let grip = Grip()
     private let play = NSButton()
@@ -105,6 +106,8 @@ final class PlayerView: NSView {
         transport.layer?.cornerRadius = 12
         transport.layer?.masksToBounds = true
         transport.wheel = { [weak self] event in self?.scrollToSeek(event) }
+        selection.isHidden = true
+        addSubview(selection)
         addSubview(transport)
         configure(grip, symbol: "line.3.horizontal", label: "Move controls", action: #selector(noAction))
         grip.move = { [weak self] dx, dy in self?.move(dx, dy) }
@@ -163,7 +166,7 @@ final class PlayerView: NSView {
             self?.error.isHidden = false
             self?.needsLayout = true
         }
-        addSubview(session.web, positioned: .below, relativeTo: transport)
+        addSubview(session.web, positioned: .below, relativeTo: selection)
         needsLayout = true
         showTemporarily()
         update()
@@ -175,12 +178,14 @@ final class PlayerView: NSView {
         recording?.dispose()
         recording?.web.removeFromSuperview()
         recording = nil
+        selection.screen = nil
         scrubbing = false
     }
 
     override func layout() {
         super.layout()
         recording?.web.frame = bounds
+        selection.frame = bounds
         let safe = safeBounds
         let width = max(120, min(520, safe.width - 32))
         let compact = width < 360
@@ -316,6 +321,10 @@ final class PlayerView: NSView {
     }
 
     private func update() {
+        selection.screen = scrubbing ? nil : recording?.pausedScreen
+        if !selection.isHidden, let window, window.firstResponder === recording?.web {
+            window.makeFirstResponder(selection)
+        }
         let total = recording?.duration
         let position = recording?.position ?? 0
         speed.selectItem(at: rates.firstIndex(of: recording?.rate ?? 1) ?? 3)
@@ -377,6 +386,8 @@ final class PlayerView: NSView {
         seek(to: target, play: false)
     }
 
+    override func scrollWheel(with event: NSEvent) { scrollToSeek(event) }
+
     private func scrollToSeek(_ event: NSEvent) {
         guard event.momentumPhase.isEmpty else { return }
         let x = event.scrollingDeltaX, y = event.scrollingDeltaY
@@ -391,6 +402,18 @@ final class PlayerView: NSView {
         guard let recording, let duration = recording.duration else { return }
         let position = min(duration, max(0, target))
         recording.control(time: position, play: (play ?? recording.playing) && position < duration)
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        if flags == .command, selection.screen != nil {
+            switch event.charactersIgnoringModifiers?.lowercased() {
+            case "c": selection.copy(nil); return true
+            case "a": selection.selectAll(nil); return true
+            default: break
+            }
+        }
+        return super.performKeyEquivalent(with: event)
     }
 
     func handleKey(_ event: NSEvent) -> Bool {

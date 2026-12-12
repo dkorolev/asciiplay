@@ -97,6 +97,7 @@ final class Recording: NSObject {
     private(set) var duration: Double?
     private(set) var rate = 1.0
     private(set) var playing = true
+    private(set) var pausedScreen: TerminalScreen?
     private(set) var ready = false
     private(set) var replayable = false
     private(set) var failed = false
@@ -182,6 +183,7 @@ final class Recording: NSObject {
     private func fail(_ message: String) {
         failed = true
         playing = false
+        pausedScreen = nil
         stopRenderer()
         failure?("\(url.lastPathComponent)\n\(message)")
         update?()
@@ -205,6 +207,7 @@ final class Recording: NSObject {
         if let rate { self.rate = rate }
         generation += 1
         if let time { position = time }
+        if play || time != nil { pausedScreen = nil }
         playing = play
         update?()
         #if QUICK_LOOK
@@ -224,11 +227,17 @@ final class Recording: NSObject {
         duration = state["duration"] as? Double
         playing = state["playing"] as? Bool ?? false
         replayable = state["replayable"] as? Bool ?? false
+        if !playing, let cells = state["cells"] as? [[String]], let ratio = state["fontRatio"] as? Double {
+            pausedScreen = TerminalScreen(cells: cells, fontRatio: ratio)
+        } else {
+            pausedScreen = nil
+        }
         update?()
     }
 
     func dispose() {
         task?.cancel()
+        pausedScreen = nil
         #if !QUICK_LOOK
         browser.configuration.userContentController.removeScriptMessageHandler(forName: "playback")
         #endif
