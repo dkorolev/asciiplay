@@ -47,6 +47,12 @@ struct Selection {
             window.sendEvent(mouseEvent(.leftMouseUp, x, y, clicks: count))
         }
 
+        func copiedBalloon() -> NSView? {
+            view.subviews.first { balloon in
+                balloon.subviews.contains { ($0 as? NSTextField)?.stringValue == "Copied!" }
+            }
+        }
+
         func waitForFrame(_ cols: Int) async throws {
             for _ in 0..<100 {
                 if view.screen?.cols == cols && !view.isHidden { return }
@@ -70,19 +76,27 @@ struct Selection {
         drag(from: 2, 0.5, to: 7, 0.5)
         precondition(view.selectedText == "hello", view.selectedText.debugDescription)
         precondition(window.firstResponder === view)
+        precondition(copiedBalloon() == nil && board.string(forType: .string) == nil)
+        window.sendEvent(key(36, "\r"))
+        precondition(board.string(forType: .string) == "hello" && copiedBalloon() != nil)
+        let afterReturn = board.changeCount
         precondition(window.performKeyEquivalent(with: key(8, "c", .command)))
-        precondition(board.string(forType: .string) == "hello")
+        precondition(board.changeCount > afterReturn && board.string(forType: .string) == "hello")
+        precondition(copiedBalloon() != nil && view.subviews.count == 1)
         window.setContentSize(NSSize(width: 480, height: 520))
         player.layoutSubtreeIfNeeded()
+        precondition(view.bounds.contains(copiedBalloon()!.frame))
+        try await Task.sleep(for: .milliseconds(1650))
+        precondition(copiedBalloon() == nil)
         precondition(view.selectedText == "hello")
         drag(from: 7, 2.5, to: 8.8, 0.5)
         let menu = view.menu(for: mouseEvent(.rightMouseDown, 9, 0.5))!
         menu.update()
         menu.performActionForItem(at: menu.indexOfItem(withTitle: "Copy"))
         let multiline = "界e\u{301}🙂\n\n  third"
-        precondition(board.string(forType: .string) == multiline)
+        precondition(board.string(forType: .string) == multiline && copiedBalloon() != nil)
         click(4, 0.5, count: 2)
-        precondition(view.selectedText == "hello")
+        precondition(view.selectedText == "hello" && copiedBalloon() == nil)
         click(4, 2.5, count: 3)
         precondition(view.selectedText == "  third row")
         click(4, 2.5, count: 1)
@@ -117,8 +131,12 @@ struct Selection {
         try await waitForFrame(24)
         view.selectAll(nil)
         precondition(view.selectedText == "final frame")
+        window.sendEvent(key(76, "\u{3}", .numericPad))
+        precondition(board.string(forType: .string) == "final frame" && copiedBalloon() != nil)
+        player.layoutSubtreeIfNeeded()
+        precondition(!view.convert(copiedBalloon()!.frame, to: player).intersects(transport.frame))
         precondition(player.handleKey(key(49, " ")))
-        precondition(view.isHidden && view.selectedText.isEmpty)
+        precondition(view.isHidden && view.selectedText.isEmpty && copiedBalloon() == nil)
         print("Paused selection and copy passed")
     }
 }

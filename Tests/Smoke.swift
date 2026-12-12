@@ -32,6 +32,14 @@ struct Smoke {
             }
             if let failure { fatalError(failure) }
             precondition(session.duration == 5, "Expected loaded five-second v\(version) fixture")
+            #if !QUICK_LOOK
+            let aligned = try await session.webViewForTesting.callAsyncJavaScript("""
+                document.querySelector('pre').focus();
+                return document.querySelector('canvas').getBoundingClientRect().top === 0
+                    && document.documentElement.scrollHeight === innerHeight;
+                """, arguments: [:], contentWorld: .page) as? Bool
+            precondition(aligned == true, "Transcript focus moved the canvas out of alignment with the selection")
+            #endif
             session.control(time: 5, play: false)
             #if QUICK_LOOK
             let transcript = session.web.accessibilityValue() as? String
